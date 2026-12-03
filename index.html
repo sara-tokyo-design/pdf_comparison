@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>difff クローン - テキスト比較ツール</title>
+  <script src="https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js"></script>
+  <style>
+    :root {
+      --primary: #1976d2;
+      --primary-hover: #1565c0;
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --border-color: #dcdfe6;
+      --text-main: #2c3e50;
+      --del-bg: #ffdce0;
+      --del-text: #b31d28;
+      --ins-bg: #cdffd8;
+      --ins-text: #0e702c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", Meiryo, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: 24px 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+      border-bottom: 2px solid var(--border-color);
+      padding-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #1a202c;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h1 .badge {
+      font-size: 0.75rem;
+      background: #e3f2fd;
+      color: var(--primary);
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #64748b;
+    }
+
+    .security-notice {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: #2e7d32;
+      background: #e8f5e9;
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+
+    /* 入力エリア */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .input-grid, .diff-container {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 10px 14px;
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .char-counter {
+      font-size: 0.75rem;
+      color: #718096;
+      font-weight: normal;
+    }
+
+    textarea {
+      width: 100%;
+      height: 220px;
+      border: none;
+      padding: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+    }
+
+    textarea:focus {
+      background-color: #fafcfe;
+    }
+
+    /* アクションバー */
+    .toolbar {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 9px 18px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s ease-in-out;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-main {
+      background: var(--primary);
+      color: white;
+    }
+    .btn-main:hover { background: var(--primary-hover); }
+
+    .btn-sub {
+      background: #edf2f7;
+      color: #4a5568;
+      border: 1px solid #cbd5e0;
+    }
+    .btn-sub:hover { background: #e2e8f0; }
+
+    select {
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      background: white;
+      color: var(--text-main);
+      cursor: pointer;
+      outline: none;
+    }
+
+    label.checkbox-label {
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* 比較結果エリア */
+    .diff-wrapper {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      overflow: hidden;
+    }
+
+    .diff-header-bar {
+      padding: 12px 16px;
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .diff-stats {
+      font-size: 0.85rem;
+      color: #4b5563;
+      display: flex;
+      gap: 12px;
+    }
+
+    .stat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .stat-del { background: var(--del-bg); color: var(--del-text); }
+    .stat-ins { background: var(--ins-bg); color: var(--ins-text); }
+
+    .diff-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 250px;
+      position: relative;
+    }
+
+    .diff-pane {
+      overflow-y: auto;
+      max-height: 550px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .diff-pane:first-child {
+      border-right: 1px solid var(--border-color);
+    }
+
+    .placeholder-msg {
+      color: #94a3b8;
+      text-align: center;
+      padding: 40px 10px;
+      font-size: 0.95rem;
+    }
+
+    /* 差分ハイライト装飾 */
+    del {
+      background-color: var(--del-bg);
+      color: var(--del-text);
+      text-decoration: line-through;
+      border-radius: 2px;
+      padding: 1px 2px;
+    }
+
+    ins {
+      background-color: var(--ins-bg);
+      color: var(--ins-text);
+      text-decoration: underline;
+      font-weight: 600;
+      border-radius: 2px;
+      padding: 1px 2px;
+    }
+
+    /* 一本化ビュー (インライン) モード */
+    .inline-view {
+      grid-template-columns: 1fr !important;
+    }
+    .inline-view .diff-pane:first-child {
+      border-right: none;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>difff Web <span class="badge">Client-Side</span></h1>
+        <p class="subtitle">2つの文章の変更箇所・差分（diff）をブラウザ上で素早く検出・視覚化します</p>
+      </div>
+      <div class="security-notice">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>外部送信なし（安全）</span>
+      </div>
+    </header>
+
+    <!-- 入力欄 -->
+    <div class="input-grid">
+      <div class="card">
+        <div class="card-header">
+          <span>変更前の文章 (Old)</span>
+          <span class="char-counter" id="count-before">0 文字</span>
+        </div>
+        <textarea id="text-before" placeholder="比較元のテキストを入力またはペーストしてください..."></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span>変更後の文章 (New)</span>
+          <span class="char-counter" id="count-after">0 文字</span>
+        </div>
+        <textarea id="text-after" placeholder="変更後のテキストを入力またはペーストしてください..."></textarea>
+      </div>
+    </div>
+
+    <!-- 操作パネル -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button class="btn-main" onclick="executeDiff()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          差分を比較する
+        </button>
+
+        <select id="diff-mode" onchange="executeDiff()">
+          <option value="chars" selected>文字単位で比較（日本語推奨）</option>
+          <option value="words">単語単位で比較 (Words)</option>
+          <option value="lines">行単位で比較 (Lines)</option>
+        </select>
+
+        <select id="view-mode" onchange="switchViewMode()">
+          <option value="side-by-side" selected>左右並列表示 (Side-by-side)</option>
+          <option value="inline">統合表示 (Unified / Inline)</option>
+        </select>
+      </div>
+
+      <div class="toolbar-right">
+        <label class="checkbox-label">
+          <input type="checkbox" id="sync-scroll" checked> スクロール連動
+        </label>
+        <button class="btn-sub" onclick="setSampleText()">サンプル</button>
+        <button class="btn-sub" onclick="clearInputs()">クリア</button>
+      </div>
+    </div>
+
+    <!-- 比較結果 -->
+    <div class="diff-wrapper">
+      <div class="diff-header-bar">
+        <strong>比較結果</strong>
+        <div class="diff-stats" id="diff-stats">
+          <span class="stat-badge stat-del" id="stat-del">削除: 0 箇所</span>
+          <span class="stat-badge stat-ins" id="stat-ins">追加: 0 箇所</span>
+        </div>
+      </div>
+
+      <div class="diff-container" id="diff-container">
+        <div class="diff-pane" id="pane-before">
+          <div class="placeholder-msg">文章を入力して「差分を比較する」ボタンを押してください</div>
+        </div>
+        <div class="diff-pane" id="pane-after">
+          <div class="placeholder-msg">文章を入力して「差分を比較する」ボタンを押してください</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      ブラウザ内完結型テキスト比較ツール — 機密情報や社内文書も安全に比較できます
+    </footer>
+  </div>
+
+  <script>
+    const elBefore = document.getElementById('text-before');
+    const elAfter = document.getElementById('text-after');
+    const paneBefore = document.getElementById('pane-before');
+    const paneAfter = document.getElementById('pane-after');
+    const diffContainer = document.getElementById('diff-container');
+    const countBefore = document.getElementById('count-before');
+    const countAfter = document.getElementById('count-after');
+    const statDel = document.getElementById('stat-del');
+    const statIns = document.getElementById('stat-ins');
+    const syncScrollCheck = document.getElementById('sync-scroll');
+
+    // 文字数カウントの更新
+    function updateCharCount() {
+      countBefore.textContent = `${elBefore.value.length.toLocaleString()} 文字`;
+      countAfter.textContent = `${elAfter.value.length.toLocaleString()} 文字`;
+    }
+    elBefore.addEventListener('input', updateCharCount);
+    elAfter.addEventListener('input', updateCharCount);
+
+    // HTMLエスケープ処理
+    function escapeHtml(str) {
+      return str.replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[tag] || tag));
+    }
+
+    // スクロール同期
+    let isSyncing = false;
+    function syncScroll(source, target) {
+      if (!syncScrollCheck.checked || isSyncing) return;
+      isSyncing = true;
+      const percentage = source.scrollTop / (source.scrollHeight - source.clientHeight || 1);
+      target.scrollTop = percentage * (target.scrollHeight - target.clientHeight);
+      setTimeout(() => { isSyncing = false; }, 20);
+    }
+
+    paneBefore.addEventListener('scroll', () => syncScroll(paneBefore, paneAfter));
+    paneAfter.addEventListener('scroll', () => syncScroll(paneAfter, paneBefore));
+
+    // 差分計算実行
+    function executeDiff() {
+      const beforeText = elBefore.value;
+      const afterText = elAfter.value;
+      const mode = document.getElementById('diff-mode').value;
+      const viewMode = document.getElementById('view-mode').value;
+
+      if (!beforeText && !afterText) {
+        paneBefore.innerHTML = '<div class="placeholder-msg">比較するテキストを入力してください</div>';
+        paneAfter.innerHTML = '<div class="placeholder-msg">比較するテキストを入力してください</div>';
+        statDel.textContent = '削除: 0 箇所';
+        statIns.textContent = '追加: 0 箇所';
+        return;
+      }
+
+      // jsdiff を用いた差分検出
+      let diff;
+      if (mode === 'words') {
+        diff = Diff.diffWords(beforeText, afterText);
+      } else if (mode === 'lines') {
+        diff = Diff.diffLines(beforeText, afterText);
+      } else {
+        diff = Diff.diffChars(beforeText, afterText);
+      }
+
+      let beforeHtml = '';
+      let afterHtml = '';
+      let inlineHtml = '';
+      let delCount = 0;
+      let insCount = 0;
+
+      diff.forEach(part => {
+        const text = escapeHtml(part.value);
+        if (part.added) {
+          insCount++;
+          afterHtml += `<ins>${text}</ins>`;
+          inlineHtml += `<ins>${text}</ins>`;
+        } else if (part.removed) {
+          delCount++;
+          beforeHtml += `<del>${text}</del>`;
+          inlineHtml += `<del>${text}</del>`;
+        } else {
+          beforeHtml += text;
+          afterHtml += text;
+          inlineHtml += text;
+        }
+      });
+
+      statDel.textContent = `削除: ${delCount} 箇所`;
+      statIns.textContent = `追加: ${insCount} 箇所`;
+
+      if (viewMode === 'inline') {
+        paneBefore.innerHTML = inlineHtml || '<span style="color:#94a3b8;">（差分なし）</span>';
+        paneAfter.style.display = 'none';
+      } else {
+        paneAfter.style.display = 'block';
+        paneBefore.innerHTML = beforeHtml || '<span style="color:#94a3b8;">（差分なし）</span>';
+        paneAfter.innerHTML = afterHtml || '<span style="color:#94a3b8;">（差分なし）</span>';
+      }
+    }
+
+    function switchViewMode() {
+      const viewMode = document.getElementById('view-mode').value;
+      if (viewMode === 'inline') {
+        diffContainer.classList.add('inline-view');
+      } else {
+        diffContainer.classList.remove('inline-view');
+      }
+      executeDiff();
+    }
+
+    function setSampleText() {
+      elBefore.value = `テキスト比較ツール「difff《ﾃﾞｭﾌﾌ》」は、2つの文章の違いを瞬時に確認できる便利なWebツールです。
+2004年に公開されて以来、論文の推敲や利用規約の変更点確認、プログラムコードの修正チェックなどに幅広く利用されてきました。
+
+【主な特徴】
+・日本語の比較に対応
+・左右で段落の対応がずれない
+・手軽にテキストを貼り付けてチェックできる
+
+従来のツールでは文章が外部サーバーに送信されていましたが、本アプリはブラウザ内だけで処理を行います。`;
+
+      elAfter.value = `テキスト比較ツール「difff《ﾃﾞｭﾌﾌ》」は、2つのテキストの違いを一目で確認できるWebツールです。
+2004年に初版が完成して以来、レポートの推敲や契約書・利用規約の変更点確認、プログラムの修正チェックなどに利用されてきました。
+
+【主な特徴】
+・日本語の文字単位比較に対応
+・左右並列表示とインライン統合表示の切り替え
+・手軽にテキストを貼り付けてワンクリックでチェック可能
+・文字数カウント機能
+
+本ツールはブラウザ内だけで処理を完結するため、機密情報や個人情報も外部に送信されず安全です。`;
+
+      updateCharCount();
+      executeDiff();
+    }
+
+    function clearInputs() {
+      elBefore.value = '';
+      elAfter.value = '';
+      updateCharCount();
+      executeDiff();
+    }
+  </script>
+</body>
+</html>
